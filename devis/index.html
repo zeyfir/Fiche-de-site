@@ -783,8 +783,8 @@ function editorView(d){
       <textarea rows="1" style="min-height:44px" placeholder="Désignation" oninput="onLine('${L.id}','${l.id}','des',this.value)" aria-label="Désignation">${esc(l.des)}</textarea>
       <div class="g">
         <label class="field"><span class="mini">Unité</span><input type="text" list="units" value="${esc(l.unit)}" oninput="onLine('${L.id}','${l.id}','unit',this.value)"></label>
-        <label class="field"><span class="mini">Quantité</span><input type="text" inputmode="decimal" class="num" value="${esc(l.qty)}" oninput="onLine('${L.id}','${l.id}','qty',this.value)"></label>
-        <label class="field"><span class="mini">Prix unitaire</span><input type="text" inputmode="numeric" class="num" value="${esc(l.pu)}" oninput="onLine('${L.id}','${l.id}','pu',this.value)"></label>
+        <label class="field"><span class="mini">${d.mode==='surfaces'?'Surface':'Quantité'}</span><input type="text" inputmode="decimal" class="num" value="${esc(l.qty)}" oninput="onLine('${L.id}','${l.id}','qty',this.value)"></label>
+        <label class="field"><span class="mini">${d.mode==='surfaces'?'Prix au m²':'Prix unitaire'}</span><input type="text" inputmode="numeric" class="num" value="${esc(l.pu)}" oninput="onLine('${L.id}','${l.id}','pu',this.value)"></label>
         <span style="display:flex;gap:4px"><button class="iconbtn" title="Enregistrer ce prix" aria-label="Enregistrer ce prix dans la liste" onclick="lineToLib('${L.id}','${l.id}')">★</button><button class="iconbtn" aria-label="Supprimer la ligne" onclick="delLine('${L.id}','${l.id}')">×</button></span>
         <span class="amt" id="amt-${l.id}">${money(lineAmt(l))}</span>
       </div></div></div>`).join('')}
@@ -1095,7 +1095,7 @@ function buildPdf(d){
     lines.forEach((l,j)=>body.push([`${i+1}.${j+1}`,ps(l.des),ps(l.unit),fq(l.qty),pm(num(l.pu)),pm(lineAmt(l))]));
     body.push([{content:'Sous-total '+ps(L.title||''),colSpan:5,styles:{halign:'right',fontStyle:'bold'}},{content:pm(lotTot(L)),styles:{halign:'right',fontStyle:'bold'}}]);
   });
-  doc.autoTable({startY:y,head:[['N°','Désignation','Unité','Qté','P.U.','Montant']],body,theme:'grid',
+  doc.autoTable({startY:y,head:[d.mode==='surfaces'?['N°','Pièce','Unité','Surface','Prix au m²','Montant']:['N°','Désignation','Unité','Qté','P.U.','Montant']],body,theme:'grid',
     styles:{font:'helvetica',fontSize:8.5,cellPadding:1.6,lineColor:[205,214,221],lineWidth:0.1,textColor:[22,33,43],valign:'middle'},
     headStyles:{fillColor:ACC,textColor:255,fontStyle:'bold',halign:'center'},
     columnStyles:{0:{cellWidth:11,halign:'center'},2:{cellWidth:14,halign:'center'},3:{cellWidth:15,halign:'right'},4:{cellWidth:24,halign:'right'},5:{cellWidth:28,halign:'right'}},
