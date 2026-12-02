@@ -6,6 +6,6 @@ Elle s'utilise dans le navigateur du téléphone et s'installe sur l'écran d'ac
 
 ## Devis & Factures
 
-Dans le dossier `devis/` : application de devis estimatifs par lots (terrassement, gros œuvre, électricité, façade…), transformés en factures d'acompte, de solde ou totales, avec suivi des paiements, montant en lettres et export PDF.
+Dans le dossier `devis/` : application de devis. Devis estimatif par surfaces (lecture des pièces et surfaces d'un plan PDF, coût au m² par type de pièce) ou devis quantitatif et estimatif par lots (terrassement, gros œuvre, électricité, façade…), transformés en factures d'acompte, de solde ou totales, avec suivi des paiements, montant en lettres et export PDF.
 
 Lien : https://zeyfir.github.io/Fiche-de-site/devis/

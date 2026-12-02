@@ -113,6 +113,10 @@ input.num{text-align:right}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 @media (max-width:420px){ .art{grid-template-columns:1fr 84px 100px auto} .ln .g{grid-template-columns:1fr 1fr 1.4fr auto} }
 
+.room{display:grid;grid-template-columns:1fr 1.2fr 84px auto;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.room .nm{grid-column:1/-1;font-weight:600}
+.room input,.room select{padding:9px 8px}
+
 </style></head><body>
 <div id="app"></div><div id="toast" role="status" aria-live="polite"></div>
 <noscript>Cette application a besoin de JavaScript.</noscript>
@@ -607,10 +611,10 @@ function exampleData(){
     lots:[L('Terrassement',[['Fouilles en rigoles','m³',42,4500],['Remblai compacté','m³',30,3500]]),
           L('Fondations et infrastructure',[['Béton de propreté dosé à 150 kg/m³','m³',4.2,65000],['Béton armé pour semelles dosé à 350 kg/m³','m³',9.5,185000],['Dallage en béton dosé à 300 kg/m³, épaisseur 10 cm','m²',120,9500]]),
           L('Élévation et superstructure',[['Maçonnerie en agglos creux de 15','m²',310,9000],['Béton armé pour poteaux','m³',3.8,190000]])],
-    remise:{type:'pct',v:0},tvaOn:true,tvaRate:18,acompte:40,notes:'Prix fictifs, pour montrer le fonctionnement. Supprimez ce devis quand vous voulez.',conds:'',status:'brouillon',ex:true};
+    mode:'detail',remise:{type:'pct',v:0},tvaOn:true,tvaRate:18,acompte:40,notes:'Prix fictifs, pour montrer le fonctionnement. Supprimez ce devis quand vous voulez.',conds:'',status:'brouillon',ex:true};
   return {cl,d};
 }
-function blankCo(){ return {name:'',addr:'',tel:'',email:'',ifu:'',rccm:'',country:'ML',cur:'FCFA',tva:18,valid:30,acompte:40,conds:'Acompte à la commande, solde à la réception des travaux.',bank:'',footer:'',pDev:'DEV',pFac:'FAC',logo:'',lw:0,lh:0}; }
+function blankCo(){ return {name:'',addr:'',tel:'',email:'',ifu:'',rccm:'',country:'ML',cur:'FCFA',tva:18,valid:30,acompte:40,conds:'Acompte à la commande, solde à la réception des travaux.',bank:'',footer:'',pDev:'DEV',pFac:'FAC',logo:'',lw:0,lh:0,ratios:{hab:0,eau:0,circ:0,ext:0,annexe:0},majMurs:15}; }
 let storeFail=false;
 function load(){
   try{ const r=localStorage.getItem(KEY); if(r){ const d=JSON.parse(r); if(d&&d.co&&Array.isArray(d.devis)) return d; } }catch(e){}
@@ -657,7 +661,9 @@ function render(){
   if(ED&&!curDoc()) ED=null;
   if(ED) body=editorView(curDoc());
   else body={devis:devisList,factures:facList,clients:clientsView,articles:itemsView,reglages:settingsView}[tab]();
+  const sh=document.querySelector('.sheet'), st=sh?sh.scrollTop:0, mk=sh?sh.dataset.k:'';
   app.innerHTML=header()+`<main class="wrap">${body}</main>`+(MODAL?modalView():'');
+  const sh2=document.querySelector('.sheet'); if(sh2&&MODAL){ sh2.dataset.k=MODAL.k; if(mk===MODAL.k) sh2.scrollTop=st; }
   if(app.dataset.keep==='1') window.scrollTo(0,y);
   app.dataset.keep='';
 }
@@ -710,7 +716,7 @@ function newDoc(type){
     remise:{type:'pct',v:0},tvaOn:num(DB.co.tva)>0,tvaRate:num(DB.co.tva)||18,notes:'',conds:DB.co.conds||''};
   if(type==='devis'){ d.valid=num(DB.co.valid)||30; d.acompte=num(DB.co.acompte); d.status='brouillon'; DB.devis.unshift(d); }
   else { d.kind='directe'; d.pays=[]; d.due=''; DB.factures.unshift(d); }
-  save(); ED={t:type,id:d.id}; MODAL=type==='devis'||true?{k:'lots'}:null; render(); window.scrollTo(0,0);
+  save(); ED={t:type,id:d.id}; MODAL=type==='devis'?{k:'kind'}:{k:'lots'}; render(); window.scrollTo(0,0);
 }
 function openDoc(type,id){ ED={t:type,id}; MODAL=null; confirmKey=''; render(); window.scrollTo(0,0); }
 function closeDoc(){ const t=ED&&ED.t==='facture'?'factures':'devis'; ED=null; tab=t; MODAL=null; render(); window.scrollTo(0,0); }
@@ -809,7 +815,9 @@ function editorView(d){
         ${isF?`<div class="field"><label for="d-due">Échéance (facultatif)</label><input type="date" id="d-due" value="${esc(d.due||'')}" onchange="setDoc('due',this.value)"></div>`
              :`<div class="field"><label for="d-valid">Validité (jours)</label><input type="text" inputmode="numeric" class="num" id="d-valid" value="${esc(d.valid)}" oninput="setDoc('valid',this.value)"></div>`}</div>
     </div>
-    <h3>Détail estimatif</h3>
+    ${isF?'':`<div class="card" style="background:var(--accent-soft)"><b>${d.mode==='surfaces'?'Devis estimatif, par surfaces du plan':'Devis quantitatif et estimatif, par lots'}</b>
+      <div class="row"><button class="btn${d.mode==='surfaces'?' primary':''}" onclick="openPlan()">${d.mode==='surfaces'?'Modifier les pièces et surfaces':'Estimer par les surfaces du plan'}</button>${d.mode==='surfaces'?'':''}</div></div>`}
+    <h3>${d.mode==='surfaces'?'Détail par niveau':'Détail estimatif'}</h3>
     <p class="help">Les lignes sans quantité ni prix n'apparaissent pas sur le PDF. ★ enregistre le prix d'une ligne dans « Prix » pour vos prochains devis.</p>
     ${lots||`<div class="empty"><p>Aucun lot. Ajoutez un lot de travaux (terrassement, gros œuvre, électricité…) ou un lot vide.</p></div>`}
     <button class="btn" onclick="MODAL={k:'lots'};render()">+ Ajouter un lot</button>
@@ -878,7 +886,9 @@ function convert(kind){
 /* ================= Modales ================= */
 function modalView(){
   const m=MODAL; let inner='';
-  if(m.k==='lots'){
+  if(m.k==='plan') inner=planModalInner();
+  else if(m.k==='kind') inner=kindModalInner();
+  else if(m.k==='lots'){
     inner=`<h2>Ajouter un lot</h2><p class="help">Chaque modèle ajoute les lignes habituelles, avec vos prix s'ils sont déjà enregistrés. Vous pourrez retirer ou ajouter des lignes.</p>
       ${LOTS.map(([t,ls],i)=>`<button class="opt" onclick="addLot(${i})"><span><b>${esc(t)}</b><br><span class="help">${ls.length} ligne${ls.length>1?'s':''}</span></span><span aria-hidden="true">+</span></button>`).join('')}
       <button class="opt" onclick="addLot(-1)"><span><b>Lot vide</b><br><span class="help">Vous écrivez vous-même les lignes</span></span><span aria-hidden="true">+</span></button>`;
@@ -1013,7 +1023,9 @@ function cleanDoc(d,type){
   if(d.cl&&typeof d.cl==='object') o.cl={name:s(d.cl.name,200),tel:s(d.cl.tel,60),addr:s(d.cl.addr,300),email:s(d.cl.email,120),ifu:s(d.cl.ifu,60)};
   (Array.isArray(d.lots)?d.lots:[]).slice(0,100).forEach(L=>{ if(!L||typeof L!=='object') return;
     o.lots.push({id:id(L.id),title:s(L.title,200),lines:(Array.isArray(L.lines)?L.lines:[]).slice(0,500).map(l=>({id:id(l&&l.id),des:s(l&&l.des,500),unit:s(l&&l.unit,20),qty:s(l&&l.qty,20),pu:s(l&&l.pu,20)}))}); });
-  if(type==='devis'){ o.valid=num(d.valid); o.acompte=num(d.acompte); o.status=ST_DEV[d.status]?d.status:'brouillon'; }
+  o.lots.forEach((L,i)=>{ if(d.lots[i]&&d.lots[i].auto) L.auto=true; });
+  if(type==='devis'){ o.valid=num(d.valid); o.acompte=num(d.acompte); o.status=ST_DEV[d.status]?d.status:'brouillon'; o.mode=d.mode==='surfaces'?'surfaces':'detail';
+    if(Array.isArray(d.rooms)) o.rooms=d.rooms.slice(0,500).map(r=>({id:id(r&&r.id),level:s(r&&r.level,60),name:s(r&&r.name,120),area:num(r&&r.area),type:['hab','eau','circ','ext','annexe'].includes(r&&r.type)?r.type:'hab'})); }
   else { o.kind=['acompte','totale','directe'].includes(d.kind)?d.kind:'directe'; o.due=/^\d{4}-\d{2}-\d{2}$/.test(d.due)?d.due:''; o.fromNum=s(d.fromNum,40);
     if(/^[A-Za-z0-9]{4,24}$/.test(String(d.fromDevis))) o.fromDevis=String(d.fromDevis);
     o.pays=(Array.isArray(d.pays)?d.pays:[]).slice(0,200).map(p=>({id:id(p&&p.id),date:/^\d{4}-\d{2}-\d{2}$/.test(p&&p.date)?p.date:today(),amt:Math.round(num(p&&p.amt)),mode:s(p&&p.mode,40),ref:s(p&&p.ref,80)})); }
@@ -1026,7 +1038,8 @@ async function importAll(files){
     if(!d||d.app!=='devis-factures'||!Array.isArray(d.devis)) throw new Error('format');
     const s=(v,n)=>String(v==null?'':v).slice(0,n), id=v=>/^[A-Za-z0-9]{4,24}$/.test(String(v))?String(v):uid();
     const co=Object.assign(blankCo(),{});
-    Object.keys(blankCo()).forEach(k=>{ if(k==='logo') return; if(d.co&&d.co[k]!=null) co[k]=k==='lw'||k==='lh'?num(d.co[k]):s(d.co[k],2000); });
+    Object.keys(blankCo()).forEach(k=>{ if(k==='logo'||k==='ratios') return; if(d.co&&d.co[k]!=null) co[k]=['lw','lh','majMurs'].includes(k)?num(d.co[k]):s(d.co[k],2000); });
+    if(d.co&&d.co.ratios&&typeof d.co.ratios==='object') Object.keys(co.ratios).forEach(k=>{ co.ratios[k]=num(d.co.ratios[k]); });
     if(d.co&&typeof d.co.logo==='string'&&/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(d.co.logo)) co.logo=d.co.logo;
     if(!COUNTRIES[co.country]) co.country='ML';
     const next={co,
@@ -1052,8 +1065,8 @@ function buildPdf(d){
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...ACC); doc.text(ps(co.name||'Votre entreprise'),x0,y+5);
   doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(70,70,70);
   let yy=y+10; [co.addr,[co.tel,co.email].filter(Boolean).join('  |  '),[co.ifu?'IFU/NIF : '+co.ifu:'',co.rccm?'RCCM : '+co.rccm:''].filter(Boolean).join('  |  ')].filter(Boolean).forEach(l=>{ doc.splitTextToSize(ps(l),90).forEach(s=>{doc.text(s,x0,yy); yy+=3.8;}); });
-  const title=isF?(d.kind==='acompte'?"FACTURE D'ACOMPTE":'FACTURE'):'DEVIS ESTIMATIF';
-  doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(22,33,43); doc.text(title,W-M,y+6,{align:'right'});
+  const title=isF?(d.kind==='acompte'?"FACTURE D'ACOMPTE":'FACTURE'):(d.mode==='surfaces'?'DEVIS ESTIMATIF':'DEVIS QUANTITATIF ET ESTIMATIF');
+  doc.setFont('helvetica','bold'); doc.setFontSize(title.length>20?13:16); doc.setTextColor(22,33,43); doc.text(title,W-M,y+6,{align:'right'});
   doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
   let ry=y+12; const R=s=>{doc.text(ps(s),W-M,ry,{align:'right'}); ry+=4.6;};
   R('N° '+d.num); R('Date : '+dateFr(d.date));
@@ -1102,6 +1115,7 @@ function buildPdf(d){
   const need=h=>{ if(y+h>279){ doc.addPage(); y=M; } };
   const para=(s,size=9,style='normal',color=[22,33,43])=>{ doc.setFont('helvetica',style); doc.setFontSize(size); doc.setTextColor(...color); doc.splitTextToSize(ps(s),W-2*M).forEach(l=>{ need(5); doc.text(l,M,y); y+=size*0.42+1.3; }); y+=1.5; };
   para((isF?'Arrêtée la présente facture':'Arrêté le présent devis')+' à la somme de : '+amountWords(t.ttc)+(d.tvaOn?' TTC':'')+'.',9.5,'bolditalic');
+  if(!isF&&d.mode==='surfaces'){ const sm=(d.rooms||[]).reduce((t,r)=>t+num(r.area),0); para('Estimation établie à partir des surfaces des pièces du plan'+(sm?' ('+fq(Math.round(sm*100)/100)+' m² au total)':'')+' et de coûts moyens au m². Elle sera précisée par le devis quantitatif et estimatif détaillé.',8.5,'italic',[90,104,116]); }
   if(!isF&&num(d.acompte)>0) para('Acompte demandé à la commande : '+fq(d.acompte)+' %, soit '+pm(Math.round(t.ttc*num(d.acompte)/100))+' '+cur()+'.');
   if(d.conds) para('Conditions de paiement : '+d.conds);
   if(co.bank) para('Règlement : '+co.bank);
@@ -1130,6 +1144,177 @@ async function exportPdf(mode){
     saveBlob(fname,blob); toast('PDF téléchargé : '+fname);
     if(d.type==='devis'&&(d.status||'brouillon')==='brouillon'){ d.status='envoye'; save(); keepScroll(); render(); }
   }catch(e){ try{console.error(e);}catch(_){} if(e&&e.name==='AbortError') toast('Partage annulé.'); else toast("Le PDF n'a pas pu être créé."); }
+}
+
+/* ================= Devis estimatif par surfaces du plan ================= */
+const RT_SHORT={hab:'Pièce principale',eau:'Pièce humide',circ:'Circulation',ext:'Terrasse ou balcon',annexe:'Garage ou local'};
+const RT_LONG={hab:'Pièces principales (chambres, séjour, bureau)',eau:'Pièces humides (cuisine, salle d\'eau, WC)',circ:'Circulations (hall, couloir, escalier)',ext:'Terrasses, balcons, vérandas',annexe:'Garages, magasins, locaux'};
+const noAcc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function roomType(n){
+  const s=noAcc(n);
+  if(/terrasse|balcon|veranda|loggia|auvent|pergola|patio|preau/.test(s)) return 'ext';
+  if(/garage|magasin|depot|local|cellier|stock|parking|abri|guerite/.test(s)) return 'annexe';
+  if(/degagement|\bdgt\b|couloir|hall|circulation|palier|escalier|\bsas\b|entree|vestibule/.test(s)) return 'circ';
+  if(/\bs\.?\s?d\.?\s?b\b|\bsdb\b|\bs\.?d\.?e\b|salle d.?eau|salle de bains?|douche|\bw\.?\s?c\b|toilette|lavabo|buanderie|cuisine|kitchenette|office/.test(s)) return 'eau';
+  return 'hab';
+}
+const ROOM_RX=/chambre|\bch\.?\s*\d|salon|s[ée]jour|cuisine|kitchenette|\bs\.?\s?d\.?\s?[be]\b|\bsd[be]\b|salle|douche|\bw\.?\s?c\b|toilette|d[ée]gagement|\bdgt\b|couloir|hall|entr[ée]e|terrasse|v[ée]randa|balcon|loggia|garage|magasin|d[ée]p[ôo]t|bureau|buanderie|cellier|dressing|escalier|palier|circulation|local|boutique|r[ée]ception|accueil|consultation|soins|pharmacie|stock|biblioth|office|repos|attente|\bsas\b|vestiaire|archives|laboratoire|\blabo\b|studio|suite|patio|pr[ée]au|parking|gu[ée]rite|vestibule|placard|lingerie|chauffeur|gardien|auvent|pergola|atelier|classe|cantine|refectoire|r[ée]fectoire/i;
+const TOTAL_RX=/total|\bshob\b|\bshon\b|surface\s*(hab|b[âa]tie|construite|de plancher|utile|couverte|du terrain|parcelle)|emprise|superficie/i;
+const SURF_RX=/(\d{1,4}(?:[.,]\d{1,3})?)\s*(?:m²|m2|m\s²|m\^2)(?![\d])/i;
+const SURF_RX2=/^\s*(?:S|Surf\.?|Surface|Sup\.?)\s*[:=]\s*(\d{1,4}(?:[.,]\d{1,3})?)\s*$/i;
+const LEVEL_RX=/(rez[- ]de[- ]chauss[ée]e|\br\.?\s?d\.?\s?c\b|\br\s*\+\s*\d\b|\d(?:er|[èe]me|e)\s*[ée]tage|[ée]tage\s*\d*|sous[- ]sol|mezzanine|terrasse\s+accessible)/i;
+const cap=s=>{ s=String(s).trim(); if(/^[A-Z0-9.\s+]{1,6}$/.test(s)) return s; return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase(); };
+
+function parsePlanText(items,pn){
+  items.sort((a,b)=>(b.y-a.y)||(a.x-b.x));
+  const lines=[];
+  items.forEach(it=>{
+    const L=lines.find(l=>Math.abs(l.y-it.y)<Math.max(l.h,it.h)*0.5 && it.x>=l.x2-Math.max(l.h,it.h)*0.6 && it.x-l.x2<Math.max(l.h,it.h)*1.4);
+    if(L){ L.s+=(it.x-L.x2>Math.min(L.h,it.h)*0.12?' ':'')+it.s; L.x2=Math.max(L.x2,it.x+it.w); L.h=Math.max(L.h,it.h); }
+    else lines.push({s:it.s,x:it.x,x2:it.x+it.w,y:it.y,h:it.h});
+  });
+  lines.forEach(l=>{ l.s=l.s.replace(/\s+/g,' ').trim(); l.cx=(l.x+l.x2)/2; });
+  // niveau : le titre le plus grand qui parle d'un niveau
+  let level='', lh=0;
+  lines.forEach(l=>{ if(l.s.length<=60&&LEVEL_RX.test(l.s)&&!SURF_RX.test(l.s)&&(/plan|niveau|[ée]tage|rdc|rez|r\s*\+/i.test(l.s))&&l.h>=lh){ level=l.s; lh=l.h; } });
+  if(level){ const m=level.match(LEVEL_RX); const t=m[0].replace(/\s+/g,' ');
+    level=/rez|r\.?\s?d\.?\s?c/i.test(t)?'Rez-de-chaussée':/sous/i.test(t)?'Sous-sol':/r\s*\+\s*(\d)/i.test(t)?'Étage R+'+t.match(/(\d)/)[1]:cap(t); }
+  else level='Page '+pn;
+  const rooms=[], totals=[], surf=[], names=[];
+  lines.forEach(l=>{
+    if(TOTAL_RX.test(l.s)){ const m=l.s.match(SURF_RX); if(m) totals.push({label:l.s.slice(0,70),v:num(m[1]),level}); return; }
+    let m=l.s.match(SURF_RX), v=null, i=-1;
+    if(m){ v=num(m[1]); i=l.s.indexOf(m[1],m.index); }
+    else if((m=l.s.match(SURF_RX2))){ v=num(m[1]); i=0; }
+    if(v!=null){
+      if(!(v>0&&v<5000)) return;
+      const before=l.s.slice(0,Math.max(0,i)).replace(/\b(S|Surf\.?|Surface|Sup\.?)\s*[:=]?\s*$/i,'').replace(/[\s:=\-–,;]+$/,'').trim();
+      if(before&&ROOM_RX.test(before)) rooms.push({name:before,area:v,y:l.y});
+      else surf.push({l,v});
+    } else if(/[a-zà-ÿ]/i.test(l.s)&&l.s.length<=40&&ROOM_RX.test(l.s)&&!/plan|[ée]chelle|fa[çc]ade|coupe/i.test(l.s)) names.push(l);
+  });
+  // associer chaque surface seule au nom le plus proche, au-dessus ou à côté
+  const pairs=[];
+  surf.forEach((s,si)=>names.forEach((n,ni)=>{
+    const h=Math.max(s.l.h,n.h), dy=n.y-s.l.y, dx=Math.abs(n.cx-s.l.cx);
+    if(dy>-1.2*h&&dy<7*h&&dx<14*h) pairs.push({si,ni,d:Math.abs(dy)+dx*0.8});
+  }));
+  pairs.sort((a,b)=>a.d-b.d);
+  const us=new Set(), un=new Set();
+  pairs.forEach(p=>{ if(us.has(p.si)||un.has(p.ni)) return; us.add(p.si); un.add(p.ni); rooms.push({name:names[p.ni].s,area:surf[p.si].v,y:names[p.ni].y}); });
+  surf.forEach((s,si)=>{ if(!us.has(si)) rooms.push({name:'Pièce sans nom',area:s.v,y:s.l.y}); });
+  return {level,totals,rooms:rooms.map(r=>{ const name=cap(r.name.replace(/\s*[:=]\s*$/,'')); return {id:uid(),level,name,area:Math.round(r.area*100)/100,type:roomType(name)}; })};
+}
+
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='pdf.min.js';
+    s.onload=()=>{ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js'; res(window.pdfjsLib); }catch(e){ rej(e); } };
+    s.onerror=()=>rej(new Error('pdfjs')); document.head.appendChild(s); });
+}
+function shrinkImage(src,max){
+  return new Promise((res)=>{ const im=new Image(); im.onload=()=>{ const sc=Math.min(1,max/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*sc); c.height=Math.round(im.height*sc); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',0.82)); }; im.onerror=()=>res(src); im.src=src; });
+}
+async function readPlan(files){
+  const file=files&&files[0], M=MODAL; if(!file||!M) return;
+  M.busy=true; M.msg='Lecture du plan…'; render();
+  try{
+    if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){
+      const lib=await loadPdfJs();
+      const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+      const rooms=[], totals=[], imgs=[], n=Math.min(pdf.numPages,12);
+      for(let pn=1;pn<=n;pn++){
+        const page=await pdf.getPage(pn), tc=await page.getTextContent();
+        const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:it.str,x:it.transform[4],y:it.transform[5],h:Math.hypot(it.transform[2],it.transform[3])||8,w:it.width||0}));
+        const r=parsePlanText(items,pn); rooms.push(...r.rooms); totals.push(...r.totals);
+        const vp=page.getViewport({scale:1}), sc=Math.min(2.2,1400/Math.max(vp.width,vp.height)), v2=page.getViewport({scale:sc});
+        const cv=document.createElement('canvas'); cv.width=Math.round(v2.width); cv.height=Math.round(v2.height);
+        const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+        await page.render({canvasContext:ctx,viewport:v2}).promise; imgs.push(cv.toDataURL('image/jpeg',0.8));
+      }
+      M.imgs=imgs; M.totals=totals;
+      if(rooms.length){ M.rooms=rooms; M.msg=`${rooms.length} pièce${rooms.length>1?'s':''} trouvée${rooms.length>1?'s':''} sur ${pdf.numPages} page${pdf.numPages>1?'s':''}. Vérifiez chaque ligne en regardant le plan : nom, surface et type.`; M.ok=true; }
+      else { M.msg="Aucune surface lisible dans ce PDF. Le plan est sans doute scanné, ou ses textes ont été transformés en traits à l'export. Saisissez les pièces ci-dessous en regardant le plan."; M.ok=false; }
+    } else if(/^image\//.test(file.type)){
+      const url=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); });
+      M.imgs=[await shrinkImage(url,1600)]; M.totals=[]; M.ok=false;
+      M.msg="Plan en photo ou en image : la lecture automatique ne marche que sur les PDF exportés d'un logiciel (ArchiCAD, AutoCAD, Revit, SketchUp…). Saisissez les pièces ci-dessous en regardant le plan.";
+    } else { M.msg='Format non pris en charge : choisissez un PDF ou une image.'; M.ok=false; }
+  }catch(e){ try{console.error(e);}catch(_){} M.msg="Le plan n'a pas pu être lu. Essayez un autre fichier, ou saisissez les pièces à la main."; M.ok=false; }
+  M.busy=false; render();
+}
+
+function openPlan(){ const d=curDoc(); MODAL={k:'plan',rooms:d&&Array.isArray(d.rooms)?JSON.parse(JSON.stringify(d.rooms)):[],imgs:[],totals:[],msg:'',busy:false}; render(); }
+function setMode(m){ const d=curDoc(); if(!d) return; d.mode=m; save(); if(m==='surfaces') openPlan(); else { MODAL={k:'lots'}; render(); } }
+const ratios=()=>Object.assign({hab:0,eau:0,circ:0,ext:0,annexe:0},DB.co.ratios||{});
+function setRatio(k,v){ DB.co.ratios=ratios(); DB.co.ratios[k]=num(v); save(); const e=$('#plansum'); if(e) e.innerHTML=planSum(); }
+function setMaj(v){ DB.co.majMurs=num(v); save(); const e=$('#plansum'); if(e) e.innerHTML=planSum(); }
+function setRoom(id,k,v){ const r=MODAL.rooms.find(x=>x.id===id); if(!r) return; r[k]=k==='area'?v:v; if(k==='name'&&!r.typeSet){ r.type=roomType(v); const s=document.querySelector('#rm-'+id+' select'); if(s) s.value=r.type; } if(k==='type') r.typeSet=true; const e=$('#plansum'); if(e) e.innerHTML=planSum(); }
+function delRoom(id){ MODAL.rooms=MODAL.rooms.filter(x=>x.id!==id); render(); }
+function addRoom(){ const last=MODAL.rooms[MODAL.rooms.length-1]; MODAL.rooms.push({id:uid(),level:last?last.level:'Rez-de-chaussée',name:'',area:'',type:'hab'}); render(); const ins=document.querySelectorAll('.room .nm'); if(ins.length) ins[ins.length-1].focus(); }
+function planCalc(){
+  const R=ratios(), maj=num(DB.co.majMurs), rooms=MODAL.rooms.filter(r=>num(r.area)>0);
+  const by={}; Object.keys(RT_SHORT).forEach(k=>by[k]=0); rooms.forEach(r=>by[r.type]=(by[r.type]||0)+num(r.area));
+  const inner=by.hab+by.eau+by.circ, murs=Math.round(inner*maj)/100, sum=rooms.reduce((t,r)=>t+num(r.area),0);
+  let cost=0; Object.keys(by).forEach(k=>cost+=Math.round(by[k]*num(R[k]))); cost+=Math.round(murs*num(R.hab));
+  return {by,murs,sum,cost,rooms};
+}
+function planSum(){
+  const c=planCalc(), R=ratios(), m2=v=>fq(Math.round(v*100)/100)+' m²';
+  const missing=Object.keys(c.by).some(k=>c.by[k]>0&&!(num(R[k])>0));
+  const tot=(MODAL.totals||[]).map(t=>`${esc(t.label)}`).join(' · ');
+  return `<div class="tots">${Object.keys(c.by).filter(k=>c.by[k]>0).map(k=>`<span>${RT_SHORT[k]}</span><span class="v">${m2(c.by[k])}</span>`).join('')}
+    ${c.murs?`<span>Murs et cloisons (+${fq(DB.co.majMurs)} %)</span><span class="v">${m2(c.murs)}</span>`:''}
+    <span><b>Surface des pièces</b></span><span class="v"><b>${m2(c.sum)}</b></span>
+    <span class="big">Estimation HT</span><span class="bigv">${money(c.cost)}</span></div>
+    ${tot?`<p class="help">Surfaces indiquées sur le plan : ${tot}. Comparez avec la somme des pièces.</p>`:''}
+    ${missing?`<p class="todo">Saisissez le coût au m² de chaque type utilisé pour obtenir le montant.</p>`:''}`;
+}
+function planModalInner(){
+  const M=MODAL, R=ratios();
+  const rows=M.rooms.map(r=>`<div class="room" id="rm-${r.id}">
+      <input class="nm" type="text" value="${esc(r.name)}" placeholder="Nom de la pièce" aria-label="Nom de la pièce" oninput="setRoom('${r.id}','name',this.value)">
+      <input type="text" value="${esc(r.level)}" placeholder="Niveau" aria-label="Niveau" oninput="setRoom('${r.id}','level',this.value)">
+      <select aria-label="Type de pièce" onchange="setRoom('${r.id}','type',this.value)">${Object.keys(RT_SHORT).map(k=>`<option value="${k}"${r.type===k?' selected':''}>${RT_SHORT[k]}</option>`).join('')}</select>
+      <input type="text" inputmode="decimal" class="num" value="${r.area===''?'':esc(fq(r.area))}" placeholder="m²" aria-label="Surface en m²" oninput="setRoom('${r.id}','area',this.value)">
+      <button class="iconbtn" onclick="delRoom('${r.id}')" aria-label="Retirer cette pièce">×</button></div>`).join('');
+  return `<h2>Devis estimatif par surfaces</h2>
+    <p class="help">Ajoutez le plan en PDF, tel qu'il sort de votre logiciel (ArchiCAD, AutoCAD, Revit…). L'application lit le nom et la surface de chaque pièce. Vous pouvez aussi saisir les pièces vous-même.</p>
+    <label class="btn primary" style="cursor:pointer;align-self:flex-start">${M.busy?'Lecture en cours…':(M.imgs&&M.imgs.length?'Changer de plan':'Ajouter le plan (PDF ou image)')}<input type="file" accept="application/pdf,.pdf,image/*" hidden ${M.busy?'disabled':''} onchange="readPlan(this.files);this.value=''"></label>
+    ${M.msg?`<p class="${M.ok===false?'todo':'help'}" style="font-size:14px">${esc(M.msg)}</p>`:''}
+    ${(M.imgs||[]).map((src,i)=>`<a href="${src}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="${src}" alt="Plan, page ${i+1}" style="width:100%;border:1px solid var(--line);border-radius:6px;background:#fff"></a>`).join('')}
+    <h3>Pièces et surfaces</h3>
+    ${rows||'<p class="help">Aucune pièce pour l\'instant.</p>'}
+    <button class="btn" onclick="addRoom()">+ Ajouter une pièce</button>
+    <h3>Coût au m² (${esc(cur())}, hors taxes)</h3>
+    <p class="help">Vos coûts moyens de construction, selon votre standing et votre ville. Ils sont gardés pour vos prochains devis.</p>
+    ${Object.keys(RT_LONG).map(k=>`<div class="field"><label for="rt-${k}">${RT_LONG[k]}</label><input type="text" inputmode="numeric" class="num" id="rt-${k}" value="${num(R[k])>0?esc(R[k]):''}" placeholder="0" oninput="setRatio('${k}',this.value)"></div>`).join('')}
+    <div class="field"><label for="rt-maj">Murs et cloisons, en % des surfaces intérieures</label><input type="text" inputmode="decimal" class="num" id="rt-maj" value="${esc(DB.co.majMurs)}" oninput="setMaj(this.value)"><span class="help">Les surfaces des pièces ne comptent pas l'épaisseur des murs, qui ajoute souvent 10 à 20 %. Mettez 0 si vos coûts au m² en tiennent déjà compte.</span></div>
+    <div id="plansum">${planSum()}</div>
+    <button class="btn primary" onclick="applyPlan()">Mettre ces surfaces dans le devis</button>`;
+}
+function applyPlan(){
+  const d=curDoc(), M=MODAL, R=ratios(), maj=num(DB.co.majMurs);
+  const rooms=M.rooms.filter(r=>num(r.area)>0&&String(r.name).trim());
+  if(!rooms.length){ toast('Ajoutez au moins une pièce avec sa surface.'); return; }
+  d.rooms=M.rooms.map(r=>({id:r.id,level:String(r.level||''),name:String(r.name||''),area:num(r.area),type:RT_SHORT[r.type]?r.type:'hab'}));
+  d.mode='surfaces'; d.lots=d.lots.filter(L=>!L.auto);
+  const levels=[...new Set(rooms.map(r=>String(r.level||'').trim()||'Niveau'))];
+  const lots=levels.map(lv=>{
+    const rs=rooms.filter(r=>(String(r.level||'').trim()||'Niveau')===lv);
+    const lines=rs.map(r=>({id:uid(),des:String(r.name).trim(),unit:'m²',qty:Math.round(num(r.area)*100)/100,pu:num(R[r.type])>0?num(R[r.type]):''}));
+    const inner=rs.filter(r=>['hab','eau','circ'].includes(r.type)).reduce((t,r)=>t+num(r.area),0);
+    if(maj>0&&inner>0) lines.push({id:uid(),des:`Murs et cloisons (${fq(maj)} % des surfaces intérieures)`,unit:'m²',qty:Math.round(inner*maj)/100,pu:num(R.hab)>0?num(R.hab):''});
+    return {id:uid(),title:lv,auto:true,lines};
+  });
+  d.lots=lots.concat(d.lots); d.ex=false; MODAL=null; save(); render(); window.scrollTo(0,0);
+  const miss=lots.some(L=>L.lines.some(l=>!(num(l.pu)>0)));
+  toast(miss?'Surfaces ajoutées. Il manque des coûts au m² : complétez-les.':'Devis estimatif calculé à partir du plan.');
+}
+function kindModalInner(){
+  return `<h2>Quel devis ?</h2>
+    <button class="opt" onclick="setMode('surfaces')"><span><b>Devis estimatif</b><br><span class="help">À partir du plan : surface de chaque pièce × coût au m². Pour l'esquisse et l'avant-projet.</span></span><span aria-hidden="true">→</span></button>
+    <button class="opt" onclick="setMode('detail')"><span><b>Devis quantitatif et estimatif</b><br><span class="help">Par lots de travaux : quantités × prix unitaires. Pour le projet d'exécution et l'appel d'offres.</span></span><span aria-hidden="true">→</span></button>`;
 }
 
 /* ================= Démarrage ================= */
